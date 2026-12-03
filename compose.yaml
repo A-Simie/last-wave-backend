@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lastwave
+      POSTGRES_DB: lastwave
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate .env first}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["ward-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lastwave -d lastwave"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://lastwave:${POSTGRES_PASSWORD}@postgres:5432/lastwave
+    command: ["node", "dist/src/migrate.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://lastwave:${POSTGRES_PASSWORD}@postgres:5432/lastwave
+    ports: ["127.0.0.1:3001:3001"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  turn:
+    image: coturn/coturn:4.19.2-r0
+    profiles: ["voice"]
+    network_mode: host
+    env_file: .env
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - 'exec turnserver --no-cli --no-tls --no-dtls --fingerprint --use-auth-secret --static-auth-secret="$$TURN_SHARED_SECRET" --realm="$$TURN_REALM" --external-ip="$$TURN_EXTERNAL_IP" --listening-port=3478 --min-port=49160 --max-port=49200 --no-multicast-peers --no-loopback-peers --denied-peer-ip=10.0.0.0-10.255.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=169.254.0.0-169.254.255.255 --user-quota=12 --total-quota=120 --log-file=stdout'
+    restart: unless-stopped
+volumes:
+  ward-db:

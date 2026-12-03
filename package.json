@@ -1,0 +1,35 @@
+{
+    "name": "last-wave-backend",
+    "version": "1.0.0",
+    "private": true,
+    "description": "NestJS hospital persistence and WebRTC ICE service for Last Wave",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "dev": "tsc --watch -p tsconfig.json",
+        "lint": "eslint src test",
+        "migrate": "node --env-file-if-exists=.env dist/src/migrate.js",
+        "start": "node --env-file-if-exists=.env dist/src/main.js",
+        "test": "pnpm build && node --test dist/test/*.test.js",
+        "typecheck": "tsc --noEmit -p tsconfig.json"
+    },
+    "engines": {
+        "node": ">=22.23.4"
+    },
+    "dependencies": {
+        "@nestjs/common": "^11.1.0",
+        "@nestjs/core": "^11.1.0",
+        "@nestjs/platform-express": "^11.1.0",
+        "express": "^5.3.0",
+        "pg": "^8.16.0",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.2"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.0",
+        "@types/node": "^22.0.0",
+        "@types/pg": "^8.15.0",
+        "eslint": "^9.39.0",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.46.0"
+    }
+}
