@@ -3,7 +3,7 @@ services:
     name: last-wave-backend
     runtime: docker
     plan: free
-    dockerCommand: sh -c 'node dist/src/migrate.js && exec node dist/src/main.js'
+    dockerCommand: /app/scripts/start-render.sh
     healthCheckPath: /health/ready
     envVars:
       - key: DATABASE_URL
