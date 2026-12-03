@@ -14,9 +14,17 @@ docker compose up -d --build
 
 The env generator exclusively creates `.env` and prints no secrets. Compose starts PostgreSQL, runs the idempotent migration and starts the API on localhost:3001. Alternatively start `docker compose up -d postgres`, then `pnpm build`, `pnpm migrate`, `pnpm start`. `pnpm dev` watches TypeScript compilation; run the compiled service separately.
 
+To use a hosted Supabase database for local development, set `DATABASE_URL` in `.env` as described under [Render Free playtest](#render-free-playtest). Run `pnpm build`, `pnpm migrate`, and `pnpm start` from the repository root. Check `http://127.0.0.1:3001/health/ready`.
+
 In the GAME repository's private `.env`, set `WARD_API_URL=http://127.0.0.1:3001` and copy this backend's `INTERNAL_API_KEY` to `WARD_API_KEY`. Then run `pnpm server` and `pnpm dev` there. Never set a VITE-prefixed variable for any API or TURN secret. Keep API port 3001 private; it is called only by Colyseus.
 
 Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`. Health `/health/live` checks the process; `/health/ready` returns 503 until PostgreSQL and the migration are available. Voice credentials can be issued while the database is down.
+
+## Render Free playtest
+
+Create a Blueprint from this repository in Render. Enter the Supabase **Session pooler** URL as `DATABASE_URL` and include the database password. Add `?sslmode=verify-full&sslrootcert=certs/supabase-prod-ca-2021.crt` to the URL. If it already has query parameters, add these two with `&` and replace any existing `sslmode` value. The Docker image includes the public Supabase CA certificate. The Blueprint generates `INTERNAL_API_KEY`, runs the migration before startup, and checks `/health/ready`.
+
+Set `WARD_API_URL` to the backend's Render HTTPS URL and `WARD_API_KEY` to the generated key in the Colyseus service. Render Free exposes the API over public HTTPS. The checkpoint and ICE routes require the bearer key, and the ward checkpoint table is reserved for the database owner used by NestJS.
 
 ## Public deployment
 

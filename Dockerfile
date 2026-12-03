@@ -13,6 +13,7 @@ RUN npm install --global pnpm@12.21.0
 COPY --from=build /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /app/dist ./dist
+COPY certs/supabase-prod-ca-2021.crt ./certs/supabase-prod-ca-2021.crt
 USER node
 EXPOSE 3001
 CMD ["node","dist/src/main.js"]

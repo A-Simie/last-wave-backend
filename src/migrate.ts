@@ -12,6 +12,17 @@ async function migrate() {
             content_hash char(64) NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL
         )`);
         await client.query('CREATE INDEX IF NOT EXISTS hospital_checkpoints_expiry ON hospital_checkpoints(expires_at)');
+        await client.query('ALTER TABLE hospital_checkpoints ENABLE ROW LEVEL SECURITY');
+        await client.query('REVOKE ALL PRIVILEGES ON TABLE hospital_checkpoints FROM PUBLIC');
+        await client.query(`DO $$
+            DECLARE data_api_roles text;
+            BEGIN
+                SELECT string_agg(quote_ident(rolname), ', ') INTO data_api_roles
+                FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role');
+                IF data_api_roles IS NOT NULL THEN
+                    EXECUTE 'REVOKE ALL PRIVILEGES ON TABLE hospital_checkpoints FROM ' || data_api_roles;
+                END IF;
+            END $$`);
         await client.query('COMMIT');
     } catch(error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); await pool.end(); }
