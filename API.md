@@ -1,11 +1,34 @@
-# Backend API
+# Internal backend API
 
-All `/internal/*` endpoints require `Authorization: Bearer <INTERNAL_API_KEY>`, a server secret of at least32 characters. Colyseus validates live membership, room ownership and phone proximity before forwarding an ICE request. No internal routes should be directly exposed to the public internet.
+The Last Wave Colyseus process calls this API server-to-server. All `/internal/*` routes require `Authorization: Bearer <INTERNAL_API_KEY>`. Use a generated key of at least 32 characters. The service accepts JSON requests up to 64 KiB.
 
-- GET `/health/live`: process metadata200.
-- GET `/health/ready`:200 ready or503 when database/schema unavailable.
-- POST `/internal/voice/ice`: JSON `{roomId,patientId}` (1-64 alphanumeric, underscore or hyphen). Returns `{iceServers:[{urls,username?,credential?}],expiresAt,relayConfigured}`. Credentials use coturn REST HMAC-SHA1 and bounded expiry. No TURN shared secret returned.
-- POST `/internal/ward-checkpoints/:roomId`: JSON `{revision,snapshot}`; positive integer revision, version1 snapshot with code, maximum2 unique participants, finite position triples, disabled transient phone/active/armed flags, unlocked/escaped booleans; maximum64KB HTTP body. Returns `{roomId,revision,stored:true}`.409 for older/conflicting revision;503 storage unavailable;400 invalid input.
-- GET `/internal/ward-checkpoints/:roomId`: latest unexpired `{roomId,revision,snapshot,updated_at,expires_at}`;404 absent/expired;503 storage unavailable.
+## Health
 
-No public identity, chat archive, voice recording or automatic live-room recovery endpoint exists. Default Nest response for successful POST is201. Authentication failure is401.
+| Request | Response |
+| --- | --- |
+| `GET /health/live` | `200` with process status, service name, and version |
+| `GET /health/ready` | `200` with readiness status, or `503` if PostgreSQL or the archive schema is unavailable |
+
+Health endpoints do not require the internal key.
+
+## Voice ICE
+
+`POST /internal/voice/ice` accepts `{ "roomId": "...", "patientId": "..." }`. Both identifiers allow 1–64 letters, digits, underscores, or hyphens.
+
+A successful request returns `201` with `{ iceServers, expiresAt, relayConfigured }`. Each ICE entry includes `urls`, with `username` and `credential` when TURN is configured. The default credential lifetime is 600 seconds. A malformed request returns `400`, and missing or invalid authentication returns `401`. Colyseus authorizes membership and handset proximity before calling this endpoint.
+
+## Room snapshots
+
+`POST /internal/ward-checkpoints/:roomId` accepts a positive safe-integer `revision` and a version-1 `snapshot`. A snapshot contains the room code field, the unlock and escape flags, and up to two participants. The code can be empty for a public match. Participant identities and roles are unique. Each position is a finite triple, and transient phone, active, and armed flags are false. The canonical snapshot limit is 60,000 bytes.
+
+| Status | Meaning |
+| --- | --- |
+| `201` | Stored, returning `{ roomId, revision, stored: true }` |
+| `400` | Invalid room ID, revision, or snapshot |
+| `401` | Invalid or missing bearer key |
+| `409` | Older revision, or same revision with different canonical content |
+| `503` | PostgreSQL write unavailable |
+
+`GET /internal/ward-checkpoints/:roomId` returns the latest unexpired snapshot with `roomId`, `revision`, `snapshot`, `updated_at`, and `expires_at`. A missing or expired row returns `404`. Input and authentication errors use `400` and `401`. Database failure returns `503`.
+
+[Architecture](ARCHITECTURE.md) · [Deployment](DEPLOYMENT.md)
